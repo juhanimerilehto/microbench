@@ -1,3 +1,14 @@
+╔═══════════════════════════════════════════════════════════════╗
+║  ┌─┐     ╔╦╗╦╔═╗╦═╗╔═╗╔╗ ╔═╗╔╗╔╔═╗╦ ╦                       ║
+║  │─│ ─── ║║║║║  ╠╦╝║ ║╠╩╗║╣ ║║║║  ╠═╣                         ║
+║  └─┘     ╩ ╩╩╚═╝╩╚═╚═╝╚═╝╚═╝╝╚╝╚═╝╩ ╩                       ║
+║                                                               ║
+║  ──[Q]──[H]──●──[M]──  Quantum Circuit Benchmarking         ║
+║              │                                                ║
+║  ──[Q]───────⊕──[M]──  ~200 lines of simple Python         ║
+╚═══════════════════════════════════════════════════════════════╝
+
+
 # microbench: NISQ Compiler Benchmark Harness
 
 A lightweight benchmarking harness for quantum circuit compilers, designed for reproducibility and extensibility. Includes a core benchmarking script and a plotting utility for visualizing results.
