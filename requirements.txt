@@ -1,0 +1,8 @@
+qiskit
+pytket
+cirq
+amazon-braket-sdk
+qiskit-braket-provider
+psutil
+pandas
+matplotlib

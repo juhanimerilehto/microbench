@@ -1,0 +1,15 @@
+name: qcompiler-env
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python
+  - pip
+  - pip:
+      - qiskit
+      - pytket          # pulls in tket
+      - cirq
+      - amazon-braket-sdk
+      - psutil                   # for memory read-out on Windows
+      - pandas
+      - matplotlib
