@@ -1,3 +1,11 @@
+# Local research edition
+
+[Launch and validation guide](STUDIO.md) · [Plan](PLAN.md)
+
+![Preview](docs/preview.png)
+
+---
+
 
 # microbench: NISQ Compiler Benchmark Harness
 

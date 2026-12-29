@@ -28,3 +28,4 @@ Run the pinned public questions, answers and six holds. Verify 24 generated and 
 - [exact-circuit-specialists](https://github.com/juhanimerilehto/exact-circuit-specialists/tree/24431a3de324905d996e4c58c5f95a8b205e62c4) · main · `24431a3de324905d996e4c58c5f95a8b205e62c4`
 
 Retain attribution and source-specific notices. Do not publish external data, private inputs or model weights as code.
+Current status · Verified. Cirq and Braket remain explicitly skipped. No hardware-fidelity claims. Timing includes local noise and does not rank vendors.

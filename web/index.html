@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Microbench</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="bar">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">⌘</div>
+          Microbench
+        </div>
+        <span class="quiet" id="status" role="status">Starting…</span>
+        <button hidden id="stop">Stop</button>
+        <button hidden id="lang">FI</button>
+      </div>
+    </header>
+    <main class="stack">
+      <div class="between">
+        <div>
+          <div class="label">Qiskit / transpilation audit</div>
+          <h1>Routing costs</h1>
+        </div>
+        <div class="row">
+          <button id="download">Export JSON</button>
+          <button id="again" class="primary">Run benchmark ↻</button>
+        </div>
+      </div>
+      <details class="panel">
+        <summary>Compile your own OpenQASM 2</summary>
+        <div class="stack">
+          <textarea id="code" rows="5" aria-label="OpenQASM source" class="mono">
+OPENQASM 2.0;
+include "qelib1.inc";
+qreg q[3];
+h q[0];
+cx q[0],q[2];</textarea
+          >
+          <div><button id="custom">Compile and verify</button></div>
+        </div>
+      </details>
+      <div class="between">
+        <h2 id="score">Verifying circuits…</h2>
+        <span class="pill" id="mode"></span>
+      </div>
+      <section class="panel stack">
+        <div class="between">
+          <select id="example" aria-label="Circuit"></select>
+          <div class="row">
+            <select id="kind" aria-label="Circuit type">
+              <option value="generated">Generated</option>
+              <option value="reference">Reference</option>
+            </select>
+            <select id="net" aria-label="Connectivity">
+              <option value="line">Line</option>
+              <option value="full">Fully connected</option>
+            </select>
+          </div>
+        </div>
+        <div class="circuits">
+          <div>
+            <div class="label">Original · logical wires</div>
+            <div class="scroll" id="before"></div>
+          </div>
+          <div>
+            <div class="label">Compiled · physical wires</div>
+            <div class="scroll" id="after"></div>
+          </div>
+        </div>
+        <div class="between">
+          <div id="topology"></div>
+          <div class="row" id="metrics"></div>
+        </div>
+        <p class="minor" id="audit"></p>
+      </section>
+      <div class="grid">
+        <section class="panel stack">
+          <div class="between">
+            <h2>Verified outputs</h2>
+            <small>Choose a row to inspect</small>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Circuit</th>
+                  <th>Path</th>
+                  <th>Depth</th>
+                  <th>CX</th>
+                  <th>ms</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
+        <aside class="panel stack">
+          <h2>Mean gate cost</h2>
+          <div id="bars"></div>
+          <p class="minor">
+            Mean two-qubit gate count for verified outputs, grouped by layout. Jobs on different
+            topologies may end with different wire assignments.
+          </p>
+          <details>
+            <summary>Exceptions and memory</summary>
+            <pre class="break" id="skips"></pre>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <div id="error" class="note between" role="alert" hidden>
+      <span class="grow" id="message"></span>
+      <button id="dismiss">OK</button>
+    </div>
+    <script src="/shared.js"></script>
+    <script src="/ui.js"></script>
+  </body>
+</html>

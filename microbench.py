@@ -1,24 +1,15 @@
 #!/usr/bin/env python3
-"""microbench.py ─ A ~200‑line NISQ compiler benchmark harness
-All circuits now rely only on components guaranteed to exist
-in Qiskit ≥ 0.46, and the Braket backend is accessed via
-`qiskit_braket_provider`.
-Run:
-    python microbench.py --out results
-Outputs:
-    results/benchmark.csv  – raw metrics per (circuit, compiler)
-    results/summary.md     – JSON array (easy to preview)
-Optional extras (figures, aggregate tables) can be created in a follow‑
-on script; the core harness remains ≤200 logical lines.
-"""
+"""Legacy compiler fixtures with routing and unitary checks. RSS is process MiB after compilation."""
+
 from __future__ import annotations
-import argparse, csv, json, time, tracemalloc
+import argparse, csv, json, time
 from pathlib import Path
 from typing import Callable, Dict
 from qiskit import QuantumCircuit, transpile
 from qiskit.circuit.random import random_circuit
 from qiskit.circuit.library import QFT
 import numpy as np
+
 # ────────────────────────────────────────────────────────────────────────
 # Circuit corpus – all guaranteed to work on stock Qiskit
 # ────────────────────────────────────────────────────────────────────────
@@ -28,9 +19,12 @@ CIRCUIT_FACTORY: Dict[str, Callable[[], QuantumCircuit]] = {
     "qft_5": lambda: QFT(5).decompose(),
     "grover_3": lambda: _create_grover_3(),
     "hea_8": lambda: _create_hea_8(),
-    "rand_cliff_8": lambda: random_circuit(8, depth=15, measure=False, seed=123, max_operands=2),
+    "rand_cliff_8": lambda: random_circuit(
+        8, depth=15, measure=False, seed=123, max_operands=2
+    ),
     "mod_mult_7": lambda: _create_mod_mult_7(),
 }
+
 
 def _create_ripple_adder():
     """Create a proper 4-qubit ripple-carry adder circuit"""
@@ -45,6 +39,7 @@ def _create_ripple_adder():
     qc.ccx(1, 2, 0)  # generate carry out
     qc.cx(3, 0)  # final carry
     return qc
+
 
 def _create_grover_3():
     """Create proper 3-qubit Grover's algorithm circuit"""
@@ -65,22 +60,24 @@ def _create_grover_3():
     qc.h([0, 1, 2])
     return qc
 
+
 def _create_hea_8():
     """Create proper 8-qubit Hardware Efficient Ansatz"""
     qc = QuantumCircuit(8)
     # Layer 1: RY rotations
     for i in range(8):
-        qc.ry(np.pi/4 * (i + 1), i)
+        qc.ry(np.pi / 4 * (i + 1), i)
     # Layer 1: entangling gates
     for i in range(0, 8, 2):
         qc.cx(i, (i + 1) % 8)
     # Layer 2: RY rotations
     for i in range(8):
-        qc.ry(np.pi/3 * (i + 1), i)
+        qc.ry(np.pi / 3 * (i + 1), i)
     # Layer 2: entangling gates (shifted)
     for i in range(1, 8, 2):
         qc.cx(i, (i + 1) % 8)
     return qc
+
 
 def _create_mod_mult_7():
     """Create 7-qubit modular multiplication circuit"""
@@ -94,7 +91,7 @@ def _create_mod_mult_7():
     qc.cx(2, 5)  # Copy MSB
     # Add modular reduction logic
     qc.ccx(5, 4, 6)  # Detect if >= 4
-    qc.cx(6, 3)      # Subtract 7 if needed
+    qc.cx(6, 3)  # Subtract 7 if needed
     qc.cx(6, 4)
     qc.cx(6, 5)
     qc.x(6)
@@ -104,112 +101,119 @@ def _create_mod_mult_7():
     qc.cx(5, 2)
     return qc
 
-# ────────────────────────────────────────────────────────────────────────
-# Compiler back‑ends
-# ────────────────────────────────────────────────────────────────────────
-CompilerFn = Callable[[QuantumCircuit, str], QuantumCircuit]
-
-# Qiskit compiler
-def compile_qiskit(circ: QuantumCircuit, _topology: str) -> QuantumCircuit:
-    return transpile(circ, basis_gates=["cx", "u"], optimization_level=3)
-
-# tket compiler
-try:
-    from pytket.extensions.qiskit import qiskit_to_tk, tk_to_qiskit
-    from pytket.passes import FullPeepholeOptimise
-    def compile_tket(circ: QuantumCircuit, _topology: str) -> QuantumCircuit:
-        tk_circ = qiskit_to_tk(circ)
-        FullPeepholeOptimise().apply(tk_circ)
-        return tk_to_qiskit(tk_circ)
-except ImportError:
-    compile_tket = None  # type: ignore
-
-# Cirq compiler
-try:
-    import cirq
-    from cirq.contrib.qasm_import import circuit_from_qasm
-    def compile_cirq(circ: QuantumCircuit, _topology: str) -> QuantumCircuit:
-        cirq_circ = circuit_from_qasm(circ.qasm())
-        cirq.optimizers.merge_single_qubit_gates_into_phased_x_z(cirq_circ)
-        cirq.optimizers.eject_z(cirq_circ)
-        return circ  # metrics computed on original circuit for simplicity
-except ImportError:
-    compile_cirq = None  # type: ignore
-
-# Braket compiler via the Qiskit‑Braket provider
-try:
-    from qiskit_braket_provider import BraketLocalBackend
-    def compile_braket(circ: QuantumCircuit, _topology: str) -> QuantumCircuit:
-        backend = BraketLocalBackend()
-        backend.run(circ, shots=0)  # dry‑run to exercise conversion stack
-        return circ
-except ImportError:
-    compile_braket = None  # type: ignore
-
-COMPILERS: Dict[str, CompilerFn | None] = {
-    "qiskit": compile_qiskit,
-    "tket": compile_tket,
-    "cirq": compile_cirq,
-    "braket": compile_braket,
-}
 
 # ────────────────────────────────────────────────────────────────────────
-# Metric helpers
-# ────────────────────────────────────────────────────────────────────────
-def two_qubit_gates(circ: QuantumCircuit) -> int:
-    return sum(1 for instr in circ.data if instr.operation.num_qubits == 2)
+# Keep the six original fixtures. Both paths use the same final Qiskit
+# routing stage, so label tket as a preprocessing pass, not an independent router.
+from qiskit import qasm2
+from qiskit.quantum_info import Operator
+from qiskit.transpiler import CouplingMap
+import psutil
 
-def profile_compile(fn: CompilerFn, circ: QuantumCircuit, topo: str):
-    tracemalloc.start()
+
+def compile_path(original, name, topology, seed):
+    c = original
+    if name == "tket+qiskit":
+        from pytket.passes import FullPeepholeOptimise
+        from pytket.qasm import circuit_from_qasm_str, circuit_to_qasm_str
+
+        src = transpile(original, basis_gates=["cx", "u3"], optimization_level=0)
+        tk = circuit_from_qasm_str(qasm2.dumps(src))
+        FullPeepholeOptimise().apply(tk)
+        tk.replace_implicit_wire_swaps()
+        c = qasm2.loads(
+            circuit_to_qasm_str(tk),
+            custom_instructions=qasm2.LEGACY_CUSTOM_INSTRUCTIONS,
+        )
+    elif name != "qiskit":
+        raise ValueError(f"No verified output adapter for {name}")
+    cm = (
+        CouplingMap.from_line(c.num_qubits)
+        if topology == "line"
+        else CouplingMap.from_full(c.num_qubits)
+    )
+    return transpile(
+        c,
+        coupling_map=cm,
+        basis_gates=["u", "cx"],
+        optimization_level=3,
+        seed_transpiler=seed,
+    )
+
+
+def profile(original, name, topology, seed):
+    process = psutil.Process()
     start = time.perf_counter()
-    out = fn(circ, topo)
-    elapsed = time.perf_counter() - start
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
-    return {
-        "depth": out.depth(),
-        "twoq": two_qubit_gates(out),
-        "time": elapsed,
-        "rss": peak / (1024 * 1024),  # MiB
-    }
+    out = compile_path(original, name, topology, seed)
+    duration = time.perf_counter() - start
+    rss = process.memory_info().rss / (1024**2)
+    if not Operator.from_circuit(out).equiv(Operator(original)):
+        raise ValueError("Logical operator changed during compilation")
+    for item in out.data:
+        ids = [out.find_bit(w).index for w in item.qubits]
+        if item.operation.name not in {"u", "cx"} or (
+            topology == "line" and len(ids) == 2 and abs(ids[0] - ids[1]) != 1
+        ):
+            raise ValueError("Output violates target")
+    return dict(
+        compiler=name,
+        topology=topology,
+        depth=out.depth(),
+        twoq=out.count_ops().get("cx", 0),
+        time=duration,
+        rss=rss,
+        verified=True,
+        seed=seed,
+    )
 
-# ────────────────────────────────────────────────────────────────────────
-# CSV helpers
-# ────────────────────────────────────────────────────────────────────────
-FIELDNAMES = ["circuit", "compiler", "depth", "twoq", "time", "rss"]
 
-def write_rows(path: Path, rows):
-    with path.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        writer.writeheader(); writer.writerows(rows)
-
-# ────────────────────────────────────────────────────────────────────────
-# Main entry point
-# ────────────────────────────────────────────────────────────────────────
 def main():
-    parser = argparse.ArgumentParser(description="Run NISQ compiler micro‑benchmark")
-    parser.add_argument("--out", default="results", help="output directory")
-    parser.add_argument("--backend", default="linear", help="target topology (placeholder)")
+    parser = argparse.ArgumentParser(
+        description="Compile the six legacy fixtures with verified outputs"
+    )
+    parser.add_argument("--out", type=Path, default=Path("results"))
+    parser.add_argument(
+        "--backend", choices=["linear", "line", "full"], default="linear"
+    )
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    
-    outdir = Path(args.out)
-    outdir.mkdir(parents=True, exist_ok=True)
-    
+    args.out.mkdir(exist_ok=True, parents=True)
+    names = ["benchmark.csv", "summary.md", "skipped.json"]
+    if any((args.out / k).exists() for k in names):
+        parser.error(
+            "Choose a fresh output directory to avoid overwriting an earlier run."
+        )
     rows = []
-    for cname, make in CIRCUIT_FACTORY.items():
-        circ = make()
-        for comp_name, comp_fn in COMPILERS.items():
-            if comp_fn is None:
-                print(f"[warn] compiler '{comp_name}' missing – skipped")
-                continue
-            print(f"▶ {cname:14} | {comp_name:6} …", end="", flush=True)
-            m = profile_compile(comp_fn, circ, args.backend)
-            print(f" depth {m['depth']:4}, twoq {m['twoq']:3}, time {m['time']*1e3:6.1f} ms, rss {m['rss']:.1f} MiB")
-            rows.append({"circuit": cname, "compiler": comp_name, **m})
-    
-    write_rows(outdir / "benchmark.csv", rows)
-    (outdir / "summary.md").write_text(json.dumps(rows, indent=2))
-    print(f"\nDone. Results in '{outdir}'.")
+    skipped = [
+        {"compiler": n, "reason": "No verified QASM output adapter in this environment"}
+        for n in ("braket", "cirq")
+    ]
+    for title, factory in CIRCUIT_FACTORY.items():
+        circ = factory()
+        for name in ("qiskit", "tket+qiskit"):
+            try:
+                item = profile(
+                    circ,
+                    name,
+                    "line" if args.backend == "linear" else args.backend,
+                    args.seed,
+                )
+                rows.append(dict(circuit=title, **item))
+            except Exception as exc:
+                skipped.append(dict(compiler=name, circuit=title, reason=str(exc)))
+    if not rows:
+        raise RuntimeError(skipped)
+    with (args.out / names[0]).open("x", newline="", encoding="utf-8") as file:
+        w = csv.DictWriter(file, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+    for filename, records in zip(names[1:], [rows, skipped]):
+        with (args.out / filename).open("x", encoding="utf8") as f:
+            json.dump(records, f, indent=2)
+    print(
+        f"{len(rows)} verified. See skipped.json for {len(skipped)} unavailable paths or failures."
+    )
+
 
 if __name__ == "__main__":
     main()
