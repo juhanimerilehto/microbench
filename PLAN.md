@@ -29,3 +29,5 @@ Run the pinned public questions, answers and six holds. Verify 24 generated and 
 
 Retain attribution and source-specific notices. Do not publish external data, private inputs or model weights as code.
 Current status · Verified. Cirq and Braket remain explicitly skipped. No hardware-fidelity claims. Timing includes local noise and does not rank vendors.
+
+Review build · Keep large files, private sources and full study inputs separate. Use the new-gen review branch without changing the existing default branch.

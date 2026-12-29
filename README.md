@@ -1,10 +1,16 @@
-# Local research edition
+# Microbench
 
-[Launch and validation guide](STUDIO.md) · [Plan](PLAN.md)
+Compare generated and reference state-preparation circuits on linear and fully connected graphs. Inspect logical versus physical wire layouts and replay a short unmeasured OpenQASM 2 example.
+
+[Start with the current release](STUDIO.md#first-run-from-github) · [Validation](STUDIO.md#evidence-and-limits) · [Plan](PLAN.md)
 
 ![Preview](docs/preview.png)
 
 ---
+
+## Historical documentation
+
+The material below describes the original project. Use [the current guide](STUDIO.md) for the local edition.
 
 
 # microbench: NISQ Compiler Benchmark Harness
@@ -61,4 +67,4 @@ python microbench/plot_depths.py
 
 ## License
 
-This project is licensed for non-commercial use only. You are free to use, modify, and share the code for non-commercial purposes, provided that proper credit is given to the author. For commercial use, please contact the author for permission. 
+This project is licensed for non-commercial use only. You are free to use, modify, and share the code for non-commercial purposes, provided that proper credit is given to the author. For commercial use, please contact the author for permission.
